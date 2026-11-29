@@ -6,76 +6,92 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-
-// Datos ficticios del progreso del estudiante
-private data class AvanceAsignaturaDemo(
-    val nombre: String,
-    val objetivo1: String,
-    val progresoObjetivo1: Int,
-    val objetivo2: String,
-    val progresoObjetivo2: Int,
-    val desafiosCompletados: Int,
-    val totalDesafios: Int
-) {
-    val progresoGeneral: Int
-        get() = (progresoObjetivo1 + progresoObjetivo2) / 2
-}
+import com.example.mpazpro1.data.repository.AvanceAsignatura
+import com.example.mpazpro1.data.repository.ProgresoEstudianteRepository
+import com.example.mpazpro1.ui.componentes.asignaturasUi
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun MiAvanceScreen(
+    estudianteId: Int,
     onVolver: () -> Unit
 ) {
 
-    // Progreso de ejemplo para las cuatro asignaturas
-    val avances = remember {
-        listOf(
-            AvanceAsignaturaDemo(
-                nombre = "Lenguaje y Comunicación",
-                objetivo1 = "Reconocer vocales",
-                progresoObjetivo1 = 80,
-                objetivo2 = "Identificar vocales en palabras",
-                progresoObjetivo2 = 60,
-                desafiosCompletados = 1,
-                totalDesafios = 2
-            ),
+    val context = LocalContext.current
 
-            AvanceAsignaturaDemo(
-                nombre = "Matemática",
-                objetivo1 = "Reconocer números del 1 al 10",
-                progresoObjetivo1 = 75,
-                objetivo2 = "Resolver sumas sencillas",
-                progresoObjetivo2 = 55,
-                desafiosCompletados = 1,
-                totalDesafios = 2
-            ),
-
-            AvanceAsignaturaDemo(
-                nombre = "Ciencias Naturales",
-                objetivo1 = "Reconocer seres vivos",
-                progresoObjetivo1 = 70,
-                objetivo2 = "Cuidar la naturaleza",
-                progresoObjetivo2 = 50,
-                desafiosCompletados = 1,
-                totalDesafios = 2
-            ),
-
-            AvanceAsignaturaDemo(
-                nombre = "Historia y Geografía",
-                objetivo1 = "Reconocer lugares de la comunidad",
-                progresoObjetivo1 = 65,
-                objetivo2 = "Comprender normas de convivencia",
-                progresoObjetivo2 = 45,
-                desafiosCompletados = 1,
-                totalDesafios = 2
-            )
+    val repository = remember(context, estudianteId) {
+        ProgresoEstudianteRepository(
+            context,
+            estudianteId
         )
     }
 
-    // Indicadores generales de demostración
-    val progresoTotal = avances.sumOf {
-        it.progresoGeneral
-    } / avances.size
+    // ==========================================
+    // ESTADOS DE LA PANTALLA
+    // ==========================================
+
+    var avances by remember(estudianteId) {
+        mutableStateOf<List<AvanceAsignatura>>(emptyList())
+    }
+
+    var cargando by remember(estudianteId) {
+        mutableStateOf(true)
+    }
+
+    var error by remember(estudianteId) {
+        mutableStateOf<String?>(null)
+    }
+
+    var actualizar by remember(estudianteId) {
+        mutableStateOf(0)
+    }
+
+    // ==========================================
+    // RECUPERAR PROGRESO REAL DEL ESTUDIANTE
+    // ==========================================
+
+    LaunchedEffect(estudianteId, actualizar) {
+
+        cargando = true
+        error = null
+
+        try {
+
+            avances = repository.consultarTodos()
+
+        } catch (e: CancellationException) {
+
+            throw e
+
+        } catch (e: Exception) {
+
+            error = "No se pudo consultar tu progreso."
+
+        } finally {
+
+            cargando = false
+        }
+    }
+
+    // ==========================================
+    // CALCULAR INDICADORES GENERALES
+    // ==========================================
+
+    val progresoTotal = if (avances.isNotEmpty()) {
+
+        avances.sumOf {
+            it.progresoGeneral
+        } / avances.size
+
+    } else {
+        0
+    }
+
+    val actividadesCompletadas = avances.count {
+        it.actividadCompletada
+    }
 
     val desafiosCompletados = avances.sumOf {
         it.desafiosCompletados
@@ -85,20 +101,34 @@ fun MiAvanceScreen(
         it.totalDesafios
     }
 
+    val pruebasCompletadas = avances.count {
+        it.pruebaCompletada
+    }
+
+    val materialesAbiertos = avances.sumOf {
+        it.materialesAbiertos
+    }
+
+    // ==========================================
+    // PANTALLA PRINCIPAL
+    // ==========================================
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+
+        verticalArrangement =
+            Arrangement.spacedBy(16.dp)
     ) {
 
-        // Botón de regreso
         OutlinedButton(
             onClick = onVolver,
             modifier = Modifier.fillMaxWidth()
         ) {
+
             Text("← Volver al panel Estudiante")
         }
 
@@ -114,208 +144,412 @@ fun MiAvanceScreen(
         )
 
         Text(
-            text = "Datos de demostración. " +
-                    "Los porcentajes no representan resultados reales.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = "Consulta el progreso registrado en tus " +
+                    "actividades, desafíos y evaluaciones.",
+
+            style = MaterialTheme.typography.bodyMedium
         )
 
-        HorizontalDivider()
+        OutlinedButton(
+            onClick = {
 
-        // SECCIÓN 1: PROGRESO GENERAL
+                cargando = true
+                actualizar++
+            },
 
-        Text(
-            text = "Mi progreso general",
-            style = MaterialTheme.typography.titleMedium
-        )
+            enabled = !cargando,
 
-        Card(
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
 
-                Text(
-                    text = "$progresoTotal%",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                LinearProgressIndicator(
-                    progress = {
-                        progresoTotal / 100f
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(
-                    text = "Asignaturas: ${avances.size}"
-                )
-
-                Text(
-                    text = "Desafíos completados: " +
-                            "$desafiosCompletados de $totalDesafios"
-                )
-
-                Text(
-                    text = "¡Sigue practicando y aprendiendo!",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
+            Text("Actualizar progreso")
         }
 
-        HorizontalDivider()
+        if (cargando) {
 
-        // SECCIÓN 2: PROGRESO POR ASIGNATURA
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
-        Text(
-            text = "Avance por asignatura",
-            style = MaterialTheme.typography.titleMedium
-        )
+        error?.let {
 
-        avances.forEach { asignatura ->
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        if (!cargando && error == null && avances.isNotEmpty()) {
+
+            HorizontalDivider()
+
+            // ======================================
+            // PROGRESO GENERAL DEL ESTUDIANTE
+            // ======================================
+
+            Text(
+                text = "Mi progreso general",
+                style = MaterialTheme.typography.titleMedium
+            )
 
             Card(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+
+                colors = CardDefaults.cardColors(
+                    containerColor =
+                        MaterialTheme.colorScheme.secondaryContainer
+                )
             ) {
+
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+
+                    verticalArrangement =
+                        Arrangement.spacedBy(14.dp)
                 ) {
 
                     Text(
-                        text = asignatura.nombre,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                        text = "$progresoTotal%",
 
-                    Text(
-                        text = "Unidad 1 · Aprendizajes de ejemplo",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                        style =
+                            MaterialTheme.typography.headlineLarge,
 
-                    // Progreso de la asignatura
-                    Text(
-                        text = "Avance: ${asignatura.progresoGeneral}%",
-                        style = MaterialTheme.typography.titleSmall
+                        color =
+                            MaterialTheme.colorScheme.primary
                     )
 
                     LinearProgressIndicator(
                         progress = {
-                            asignatura.progresoGeneral / 100f
+                            progresoTotal / 100f
                         },
-                        modifier = Modifier.fillMaxWidth()
-                    )
 
-                    HorizontalDivider()
-
-                    Text(
-                        text = "Objetivos de aprendizaje",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-
-                    // Primer objetivo
-                    BarraAvanceEstudiante(
-                        titulo = asignatura.objetivo1,
-                        porcentaje = asignatura.progresoObjetivo1
-                    )
-
-                    // Segundo objetivo
-                    BarraAvanceEstudiante(
-                        titulo = asignatura.objetivo2,
-                        porcentaje = asignatura.progresoObjetivo2
-                    )
-
-                    HorizontalDivider()
-
-                    Text(
-                        text = "Mis desafíos",
-                        style = MaterialTheme.typography.titleSmall
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
                     )
 
                     Text(
-                        text = "✓ Completados: " +
-                                "${asignatura.desafiosCompletados}"
+                        "Asignaturas: ${avances.size}"
                     )
 
                     Text(
-                        text = "◷ Pendientes: " +
-                                "${asignatura.totalDesafios - asignatura.desafiosCompletados}"
+                        "Actividades completadas: " +
+                                "$actividadesCompletadas de ${avances.size}"
+                    )
+
+                    Text(
+                        "Desafíos completados: " +
+                                "$desafiosCompletados de $totalDesafios"
+                    )
+
+                    Text(
+                        "Pruebas finales realizadas: " +
+                                "$pruebasCompletadas de ${avances.size}"
+                    )
+
+                    Text(
+                        "Materiales educativos abiertos: " +
+                                "$materialesAbiertos"
+                    )
+
+                    Text(
+                        "¡Sigue practicando y aprendiendo!"
                     )
                 }
             }
-        }
 
-        HorizontalDivider()
+            HorizontalDivider()
 
-        // SECCIÓN 3: MENSAJE FINAL
+            // ======================================
+            // PROGRESO POR ASIGNATURA
+            // ======================================
 
-        Card(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Text(
+                text = "Avance por asignatura",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            avances.forEach { avance ->
+
+                val asignatura = asignaturasUi.firstOrNull {
+                    it.id == avance.asignaturaId
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+
+                        verticalArrangement =
+                            Arrangement.spacedBy(14.dp)
+                    ) {
+
+                        Text(
+                            text = asignatura?.nombre
+                                ?: "Asignatura ${avance.asignaturaId}",
+
+                            style =
+                                MaterialTheme.typography.titleMedium,
+
+                            color =
+                                MaterialTheme.colorScheme.primary
+                        )
+
+                        Text(
+                            text = "Avance: ${avance.progresoGeneral}%",
+
+                            style =
+                                MaterialTheme.typography.titleLarge
+                        )
+
+                        LinearProgressIndicator(
+                            progress = {
+                                avance.progresoGeneral / 100f
+                            },
+
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp),
+
+                            color = asignatura?.color
+                                ?: MaterialTheme.colorScheme.primary
+                        )
+
+                        HorizontalDivider()
+
+                        Text(
+                            text = "Mis actividades de aprendizaje",
+
+                            style =
+                                MaterialTheme.typography.titleMedium
+                        )
+
+                        EstadoAvance(
+                            titulo = "Actividad educativa",
+                            completado =
+                                avance.actividadCompletada
+                        )
+
+                        EstadoAvance(
+                            titulo = "Desafío 1",
+                            completado =
+                                avance.desafio1Completado
+                        )
+
+                        EstadoAvance(
+                            titulo = "Desafío 2",
+                            completado =
+                                avance.desafio2Completado
+                        )
+
+                        EstadoAvance(
+                            titulo = "Prueba final",
+                            completado =
+                                avance.pruebaCompletada
+                        )
+
+                        HorizontalDivider()
+
+                        Text(
+                            text = "Resultados de evaluación",
+
+                            style =
+                                MaterialTheme.typography.titleMedium
+                        )
+
+                        Text(
+                            "Desafíos completados: " +
+                                    "${avance.desafiosCompletados} de 2"
+                        )
+
+                        Text(
+                            "Intentos terminados: " +
+                                    "${avance.intentos} de " +
+                                    ProgresoEstudianteRepository.MAX_INTENTOS
+                        )
+
+                        Text(
+                            "Materiales abiertos: " +
+                                    "${avance.materialesAbiertos}"
+                        )
+
+                        if (avance.evaluaciones.isEmpty()) {
+
+                            Text(
+                                "Todavía no has realizado la prueba final."
+                            )
+
+                        } else {
+
+                            avance.mejorResultado?.let { mejor ->
+
+                                Text(
+                                    text = "Mejor resultado: $mejor%",
+
+                                    style =
+                                        MaterialTheme.typography.titleMedium,
+
+                                    color =
+                                        MaterialTheme.colorScheme.primary
+                                )
+
+                                LinearProgressIndicator(
+                                    progress = {
+                                        mejor / 100f
+                                    },
+
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                )
+                            }
+
+                            avance.evaluaciones.forEach { resultado ->
+
+                                Text(
+                                    "Intento ${resultado.intento}: " +
+                                            "${resultado.porcentaje}% " +
+                                            "(${resultado.correctas} " +
+                                            "de ${resultado.total} correctas)"
+                                )
+                            }
+                        }
+
+                        if (avance.progresoGeneral == 100) {
+
+                            Text(
+                                text = "✓ ¡Completaste todos los hitos!",
+
+                                color =
+                                    MaterialTheme.colorScheme.primary,
+
+                                style =
+                                    MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider()
+
+            // ======================================
+            // MENSAJE FINAL
+            // ======================================
+
+            Card(
+                modifier = Modifier.fillMaxWidth()
             ) {
 
-                Text(
-                    text = "¡Tú puedes!",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Column(
+                    modifier = Modifier.padding(16.dp),
 
-                Text(
-                    text = "Cada actividad es una oportunidad " +
-                            "para aprender algo nuevo."
-                )
+                    verticalArrangement =
+                        Arrangement.spacedBy(10.dp)
+                ) {
 
-                Text(
-                    text = "Continúa explorando tus asignaturas " +
-                            "y practicando con los desafíos."
-                )
+                    Text(
+                        text = "¡Tú puedes!",
+
+                        style =
+                            MaterialTheme.typography.titleLarge,
+
+                        color =
+                            MaterialTheme.colorScheme.primary
+                    )
+
+                    Text(
+                        "Cada actividad es una oportunidad " +
+                                "para aprender algo nuevo."
+                    )
+
+                    Text(
+                        "Continúa explorando tus asignaturas " +
+                                "y practicando con los desafíos."
+                    )
+                }
             }
+
+            Text(
+                text = "El avance se calcula según los cuatro " +
+                        "hitos de cada asignatura. Cada hito " +
+                        "completado equivale al 25%.",
+
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            Text(
+                text = "Tu progreso se guarda en este dispositivo " +
+                        "y está disponible sin conexión.",
+
+                style = MaterialTheme.typography.bodySmall,
+
+                color =
+                    MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
-        Text(
-            text = "Esta pantalla utiliza información ficticia. " +
-                    "El progreso real se incorporará en una futura versión.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(
-            modifier = Modifier.height(12.dp)
-        )
+        Spacer(Modifier.height(12.dp))
     }
 }
 
-// Barra de progreso reutilizable para los OA
+// ==============================================
+// ESTADO INDIVIDUAL DE CADA HITO DE APRENDIZAJE
+// ==============================================
+
 @Composable
-private fun BarraAvanceEstudiante(
+private fun EstadoAvance(
     titulo: String,
-    porcentaje: Int
+    completado: Boolean
 ) {
+
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement =
+            Arrangement.spacedBy(6.dp)
     ) {
 
         Text(
             text = titulo,
-            style = MaterialTheme.typography.bodyMedium
+
+            style =
+                MaterialTheme.typography.bodyMedium
         )
 
         Text(
-            text = "$porcentaje% completado",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = if (completado) {
+
+                "✓ Completado"
+
+            } else {
+
+                "◷ Pendiente"
+            },
+
+            color = if (completado) {
+
+                MaterialTheme.colorScheme.primary
+
+            } else {
+
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+
+            style =
+                MaterialTheme.typography.bodySmall
         )
 
         LinearProgressIndicator(
             progress = {
-                porcentaje / 100f
+
+                if (completado) {
+                    1f
+                } else {
+                    0f
+                }
             },
+
             modifier = Modifier.fillMaxWidth()
         )
     }

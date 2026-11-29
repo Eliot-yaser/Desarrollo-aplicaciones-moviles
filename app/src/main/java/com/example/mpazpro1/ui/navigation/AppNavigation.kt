@@ -292,22 +292,65 @@ fun AppNavigation() {
 
         composable(
             route = "${Rutas.ASIGNATURA}/{${Rutas.ASIGNATURA_ARG}}",
-            arguments = listOf(navArgument(Rutas.ASIGNATURA_ARG) { type = NavType.IntType })
-        ) { entrada ->
-            val id = entrada.arguments?.getInt(Rutas.ASIGNATURA_ARG) ?: 1
-            val asignatura = asignaturasUi.firstOrNull { it.id == id } ?: asignaturasUi.first()
-            AsignaturaScreen(
-                asignatura = asignatura,
-                onVolver = { navController.popBackStack() },
-                onComenzarActividad = {
-                    navController.navigate(Rutas.actividad(id))
-                },
-                onVerDesafios = {
-                    navController.navigate(Rutas.desafios(id))
-                },
-                onVerContenido = { navController.navigate(Rutas.contenido(id)) },
-                onPruebaFinal = { navController.navigate(Rutas.pruebaEstudiante(id)) }
+            arguments = listOf(
+                navArgument(Rutas.ASIGNATURA_ARG) {
+                    type = NavType.IntType
+                }
             )
+        ) { entrada ->
+
+            val usuarioActual = usuario
+
+            val id = entrada.arguments
+                ?.getInt(Rutas.ASIGNATURA_ARG) ?: 1
+
+            val asignatura = asignaturasUi.firstOrNull {
+                it.id == id
+            }
+
+            if (
+                usuarioActual != null &&
+                usuarioActual.rol == Roles.ESTUDIANTE &&
+                asignatura != null
+            ) {
+
+                AsignaturaScreen(
+                    asignatura = asignatura,
+                    estudianteId = usuarioActual.id,
+
+                    onVolver = {
+                        navController.popBackStack()
+                    },
+
+                    onComenzarActividad = {
+                        navController.navigate(Rutas.actividad(id))
+                    },
+
+                    onVerDesafios = {
+                        navController.navigate(Rutas.desafios(id))
+                    },
+
+                    onVerContenido = {
+                        navController.navigate(Rutas.contenido(id))
+                    },
+
+                    onPruebaFinal = {
+                        navController.navigate(Rutas.pruebaEstudiante(id))
+                    }
+                )
+
+            } else {
+
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        navController.popBackStack()
+                    }
+                ) {
+                    androidx.compose.material3.Text(
+                        "Acceso no autorizado. Volver"
+                    )
+                }
+            }
         }
 
         composable(
@@ -319,15 +362,39 @@ fun AppNavigation() {
             )
         ) { entrada ->
 
+            val usuarioActual = usuario
+
             val asignaturaId =
                 entrada.arguments?.getInt(Rutas.ACTIVIDAD_ARG) ?: 1
 
-            ActividadScreen(
-                onVolver = {
-                    navController.popBackStack()
-                },
-                asignaturaId = asignaturaId
-            )
+            if (
+                usuarioActual != null &&
+                usuarioActual.rol == Roles.ESTUDIANTE &&
+                asignaturaId in 1..4
+            ) {
+
+                ActividadScreen(
+                    estudianteId = usuarioActual.id,
+                    asignaturaId = asignaturaId,
+
+                    onVolver = {
+                        navController.popBackStack()
+                    }
+                )
+
+            } else {
+
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        navController.popBackStack()
+                    }
+                ) {
+
+                    androidx.compose.material3.Text(
+                        "Acceso no autorizado. Volver"
+                    )
+                }
+            }
         }
 
         composable(
@@ -339,15 +406,39 @@ fun AppNavigation() {
             )
         ) { entrada ->
 
+            val usuarioActual = usuario
+
             val asignaturaId =
                 entrada.arguments?.getInt(Rutas.DESAFIOS_ARG) ?: 1
 
-            DesafiosScreen(
-                asignaturaId = asignaturaId,
-                onVolver = {
-                    navController.popBackStack()
+            if (
+                usuarioActual != null &&
+                usuarioActual.rol == Roles.ESTUDIANTE &&
+                asignaturaId in 1..4
+            ) {
+
+                DesafiosScreen(
+                    asignaturaId = asignaturaId,
+                    estudianteId = usuarioActual.id,
+
+                    onVolver = {
+                        navController.popBackStack()
+                    }
+                )
+
+            } else {
+
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        navController.popBackStack()
+                    }
+                ) {
+
+                    androidx.compose.material3.Text(
+                        "Acceso no autorizado. Volver"
+                    )
                 }
-            )
+            }
         }
 
         composable(
@@ -370,26 +461,79 @@ fun AppNavigation() {
 
         composable(
             route = "${Rutas.PRUEBA_ESTUDIANTE}/{${Rutas.ASIGNATURA_ARG}}",
-            arguments = listOf(navArgument(Rutas.ASIGNATURA_ARG) { type = NavType.IntType })
+
+            arguments = listOf(
+                navArgument(Rutas.ASIGNATURA_ARG) {
+                    type = NavType.IntType
+                }
+            )
         ) { entrada ->
-            val id = entrada.arguments?.getInt(Rutas.ASIGNATURA_ARG) ?: 1
-            if (id in 1..4) {
-                PruebaFinalEstudianteScreen(asignaturaId = id, onVolver = { navController.popBackStack() })
+
+            val usuarioActual = usuario
+
+            val id = entrada.arguments
+                ?.getInt(Rutas.ASIGNATURA_ARG) ?: 1
+
+            if (
+                usuarioActual != null &&
+                usuarioActual.rol == Roles.ESTUDIANTE &&
+                id in 1..4
+            ) {
+
+                PruebaFinalEstudianteScreen(
+                    asignaturaId = id,
+                    estudianteId = usuarioActual.id,
+
+                    onVolver = {
+                        navController.popBackStack()
+                    }
+                )
+
             } else {
-                androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) {
-                    androidx.compose.material3.Text("Asignatura no disponible. Volver")
+
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        navController.popBackStack()
+                    }
+                ) {
+
+                    androidx.compose.material3.Text(
+                        "Acceso no autorizado. Volver"
+                    )
                 }
             }
         }
 
         composable(Rutas.MI_AVANCE) {
-            MiAvanceScreen(
-                onVolver = {
-                    navController.popBackStack()
+
+            val usuarioActual = usuario
+
+            if (
+                usuarioActual != null &&
+                usuarioActual.rol == Roles.ESTUDIANTE
+            ) {
+
+                MiAvanceScreen(
+                    estudianteId = usuarioActual.id,
+
+                    onVolver = {
+                        navController.popBackStack()
+                    }
+                )
+
+            } else {
+
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        navController.popBackStack()
+                    }
+                ) {
+
+                    androidx.compose.material3.Text(
+                        "Acceso no autorizado. Volver"
+                    )
                 }
-            )
+            }
         }
-
-
     }
 }

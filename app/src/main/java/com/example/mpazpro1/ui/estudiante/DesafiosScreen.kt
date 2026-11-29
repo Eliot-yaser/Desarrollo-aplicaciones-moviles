@@ -1,122 +1,290 @@
 package com.example.mpazpro1.ui.estudiante
 
-import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.mpazpro1.data.repository.ProgresoEstudianteRepository
+import com.example.mpazpro1.ui.componentes.asignaturasUi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
-// Datos ficticios de los desafíos
-private data class DesafioDemoEstudiante(
+// ==========================================
+// MODELO DEL DESAFIO EDUCATIVO
+// ==========================================
+
+private data class DesafioEstudiante(
+    val id: Int,
     val titulo: String,
     val descripcion: String,
-    val instrucciones: String,
-    val completado: Boolean
+    val pregunta: String,
+    val alternativas: List<String>,
+    val respuestaCorrecta: String,
+    val explicacion: String
 )
 
-@Composable
-fun DesafiosScreen(
-    asignaturaId: Int,
-    onVolver: () -> Unit
-) {
-    val context = LocalContext.current
+// ==========================================
+// DESAFIOS POR ASIGNATURA
+// ==========================================
 
-    val nombreAsignatura = when (asignaturaId) {
-        1 -> "Lenguaje y Comunicación"
-        2 -> "Matemática"
-        3 -> "Ciencias Naturales"
-        4 -> "Historia y Geografía"
-        else -> "Asignatura"
-    }
+private fun obtenerDesafios(
+    asignaturaId: Int
+): List<DesafioEstudiante> {
 
-    // Desafíos diferentes para cada asignatura
-    val desafios = when (asignaturaId) {
+    return when (asignaturaId) {
+
+        // LENGUAJE Y COMUNICACION
 
         1 -> listOf(
-            DesafioDemoEstudiante(
+
+            DesafioEstudiante(
+                id = 1,
                 titulo = "Desafío 1: Encuentra las vocales",
                 descripcion = "Reconocer las vocales.",
-                instrucciones = "Observa las letras y encuentra " +
-                        "las vocales A, E, I, O y U.",
-                completado = true
+                pregunta = "¿Cuál de estas letras es una vocal?",
+                alternativas = listOf("B", "E", "T"),
+                respuestaCorrecta = "E",
+                explicacion = "La letra E es una vocal."
             ),
-            DesafioDemoEstudiante(
+
+            DesafioEstudiante(
+                id = 2,
                 titulo = "Desafío 2: Palabras con vocales",
                 descripcion = "Identificar vocales en palabras.",
-                instrucciones = "Lee palabras sencillas " +
-                        "e identifica qué vocales contienen.",
-                completado = false
+                pregunta = "¿Con qué vocal comienza la palabra Oso?",
+                alternativas = listOf("A", "I", "O"),
+                respuestaCorrecta = "O",
+                explicacion = "La palabra Oso comienza con O."
             )
         )
+
+        // MATEMATICA
 
         2 -> listOf(
-            DesafioDemoEstudiante(
+
+            DesafioEstudiante(
+                id = 1,
                 titulo = "Desafío 1: Contar objetos",
                 descripcion = "Reconocer cantidades del 1 al 10.",
-                instrucciones = "Cuenta los objetos de una imagen " +
-                        "y reconoce la cantidad correcta.",
-                completado = true
+                pregunta = "¿Cuántas estrellas hay? ★ ★ ★ ★",
+                alternativas = listOf("3", "4", "5"),
+                respuestaCorrecta = "4",
+                explicacion = "Hay cuatro estrellas."
             ),
-            DesafioDemoEstudiante(
+
+            DesafioEstudiante(
+                id = 2,
                 titulo = "Desafío 2: Sumas sencillas",
                 descripcion = "Resolver sumas pequeñas.",
-                instrucciones = "Imagina que tienes dos manzanas " +
-                        "y recibes tres más. ¿Cuántas tienes?",
-                completado = false
+                pregunta = "Si tienes dos manzanas y recibes tres más, ¿cuántas tienes?",
+                alternativas = listOf("4", "5", "6"),
+                respuestaCorrecta = "5",
+                explicacion = "Dos más tres es igual a cinco."
             )
         )
+
+        // CIENCIAS NATURALES
 
         3 -> listOf(
-            DesafioDemoEstudiante(
+
+            DesafioEstudiante(
+                id = 1,
                 titulo = "Desafío 1: Seres vivos",
                 descripcion = "Reconocer seres vivos.",
-                instrucciones = "Observa tu entorno e identifica " +
-                        "plantas y animales.",
-                completado = true
+                pregunta = "¿Cuál de estos elementos es un ser vivo?",
+                alternativas = listOf(
+                    "Piedra",
+                    "Perro",
+                    "Silla"
+                ),
+                respuestaCorrecta = "Perro",
+                explicacion = "El perro es un animal y un ser vivo."
             ),
-            DesafioDemoEstudiante(
+
+            DesafioEstudiante(
+                id = 2,
                 titulo = "Desafío 2: Cuidemos la naturaleza",
                 descripcion = "Aprender a cuidar nuestro entorno.",
-                instrucciones = "Piensa en acciones que ayudan " +
-                        "a cuidar las plantas y los animales.",
-                completado = false
+                pregunta = "¿Qué acción ayuda a cuidar la naturaleza?",
+                alternativas = listOf(
+                    "Botar basura al suelo",
+                    "Regar las plantas",
+                    "Romper las ramas"
+                ),
+                respuestaCorrecta = "Regar las plantas",
+                explicacion = "Regar las plantas ayuda a cuidarlas."
             )
         )
 
+        // HISTORIA Y GEOGRAFIA
+
         4 -> listOf(
-            DesafioDemoEstudiante(
+
+            DesafioEstudiante(
+                id = 1,
                 titulo = "Desafío 1: Mi comunidad",
                 descripcion = "Reconocer lugares de la comunidad.",
-                instrucciones = "Identifica lugares como " +
-                        "la escuela, el hospital y la plaza.",
-                completado = true
+                pregunta = "¿Dónde podemos recibir atención médica?",
+                alternativas = listOf(
+                    "Escuela",
+                    "Hospital",
+                    "Plaza"
+                ),
+                respuestaCorrecta = "Hospital",
+                explicacion = "En el hospital recibimos atención médica."
             ),
-            DesafioDemoEstudiante(
+
+            DesafioEstudiante(
+                id = 2,
                 titulo = "Desafío 2: Buena convivencia",
                 descripcion = "Reconocer normas de convivencia.",
-                instrucciones = "Piensa en cómo podemos " +
-                        "respetar y ayudar a otras personas.",
-                completado = false
+                pregunta = "¿Qué acción ayuda a convivir mejor?",
+                alternativas = listOf(
+                    "Empujar a los compañeros",
+                    "Gritar a otras personas",
+                    "Respetar y ayudar"
+                ),
+                respuestaCorrecta = "Respetar y ayudar",
+                explicacion = "Respetar y ayudar mejora la convivencia."
             )
         )
 
         else -> emptyList()
     }
+}
 
-    // Permite abrir el detalle sin salir de la pantalla
-    var desafioSeleccionado by remember(asignaturaId) {
-        mutableStateOf<DesafioDemoEstudiante?>(null)
+@Composable
+fun DesafiosScreen(
+    asignaturaId: Int,
+    estudianteId: Int,
+    onVolver: () -> Unit
+) {
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val repository = remember(context, estudianteId) {
+        ProgresoEstudianteRepository(
+            context,
+            estudianteId
+        )
     }
 
+    val nombreAsignatura = asignaturasUi
+        .firstOrNull { it.id == asignaturaId }
+        ?.nombre ?: "Asignatura"
+
+    val desafios = remember(asignaturaId) {
+        obtenerDesafios(asignaturaId)
+    }
+
+    // ==========================================
+    // ESTADOS DE LA PANTALLA
+    // ==========================================
+
+    var completados by remember(estudianteId, asignaturaId) {
+        mutableStateOf<Set<Int>>(emptySet())
+    }
+
+    var desafioSeleccionado by remember(estudianteId, asignaturaId) {
+        mutableStateOf<DesafioEstudiante?>(null)
+    }
+
+    var respuesta by remember(estudianteId, asignaturaId) {
+        mutableStateOf("")
+    }
+
+    var resultado by remember(estudianteId, asignaturaId) {
+        mutableStateOf<String?>(null)
+    }
+
+    var error by remember(estudianteId, asignaturaId) {
+        mutableStateOf<String?>(null)
+    }
+
+    var cargando by remember(estudianteId, asignaturaId) {
+        mutableStateOf(true)
+    }
+
+    var guardando by remember(estudianteId, asignaturaId) {
+        mutableStateOf(false)
+    }
+
+    val ocupado = cargando || guardando
+
     val scrollState = rememberScrollState()
+
+    // ==========================================
+    // RECUPERAR DESAFIOS COMPLETADOS
+    // ==========================================
+
+    LaunchedEffect(estudianteId, asignaturaId) {
+
+        try {
+
+            val avance = repository.consultar(asignaturaId)
+
+            completados = buildSet {
+
+                if (avance.desafio1Completado) {
+                    add(1)
+                }
+
+                if (avance.desafio2Completado) {
+                    add(2)
+                }
+            }
+
+        } catch (e: CancellationException) {
+
+            throw e
+
+        } catch (e: Exception) {
+
+            error = "No se pudo consultar el progreso."
+
+        } finally {
+
+            cargando = false
+        }
+    }
 
     LaunchedEffect(desafioSeleccionado) {
         scrollState.scrollTo(0)
     }
+
+    fun volver() {
+
+        if (guardando) return
+
+        if (desafioSeleccionado != null) {
+
+            desafioSeleccionado = null
+            respuesta = ""
+            resultado = null
+            error = null
+
+        } else {
+
+            onVolver()
+        }
+    }
+
+    BackHandler(
+        enabled = desafioSeleccionado != null || guardando
+    ) {
+        volver()
+    }
+
+    // ==========================================
+    // INTERFAZ PRINCIPAL
+    // ==========================================
 
     Column(
         modifier = Modifier
@@ -124,195 +292,366 @@ fun DesafiosScreen(
             .safeDrawingPadding()
             .verticalScroll(scrollState)
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+
+        verticalArrangement =
+            Arrangement.spacedBy(16.dp)
     ) {
+
+        OutlinedButton(
+            onClick = { volver() },
+            enabled = !guardando,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+
+            Text(
+                if (desafioSeleccionado == null) {
+
+                    "← Volver a la asignatura"
+
+                } else {
+
+                    "← Volver a Mis desafíos"
+                }
+            )
+        }
+
+        Text(
+            text = if (desafioSeleccionado == null) {
+
+                "Mis desafíos"
+
+            } else {
+
+                "Detalle del desafío"
+            },
+
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        Text(
+            text = nombreAsignatura,
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        if (ocupado) {
+
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        error?.let {
+
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        HorizontalDivider()
+
+        // ======================================
+        // LISTADO DE DESAFIOS
+        // ======================================
 
         if (desafioSeleccionado == null) {
 
-            // LISTADO DE DESAFÍOS
+            Text(
+                text = "Desafíos completados: " +
+                        "${completados.size} de ${desafios.size}",
 
-            OutlinedButton(
-                onClick = onVolver,
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            LinearProgressIndicator(
+                progress = {
+                    if (desafios.isNotEmpty()) {
+
+                        completados.size.toFloat() /
+                                desafios.size
+
+                    } else {
+                        0f
+                    }
+                },
+
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("← Volver a la asignatura")
+            )
+
+            if (completados.size == 2) {
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+
+                    colors = CardDefaults.cardColors(
+                        containerColor =
+                            MaterialTheme.colorScheme
+                                .secondaryContainer
+                    )
+                ) {
+
+                    Text(
+                        text = "¡Felicitaciones! Completaste " +
+                                "los dos desafíos. Ya cumples " +
+                                "el requisito para la prueba final.",
+
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
             }
 
-            Text(
-                text = "Mis desafíos",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-
-            Text(
-                text = nombreAsignatura,
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            Text(
-                text = "Unidad 1 · Desafíos de aprendizaje",
-                style = MaterialTheme.typography.bodyMedium
-            )
-
-            Text(
-                text = "Estados de demostración: " +
-                        "no representan avances reales.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            HorizontalDivider()
-
-            Text(
-                text = "Desafíos disponibles",
-                style = MaterialTheme.typography.titleMedium
-            )
-
             desafios.forEach { desafio ->
+
+                val completado =
+                    desafio.id in completados
 
                 Card(
                     modifier = Modifier.fillMaxWidth()
                 ) {
+
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+
+                        verticalArrangement =
+                            Arrangement.spacedBy(12.dp)
                     ) {
 
                         Text(
                             text = desafio.titulo,
-                            style = MaterialTheme.typography.titleMedium
+
+                            style = MaterialTheme.typography
+                                .titleMedium
                         )
 
-                        Text(
-                            text = desafio.descripcion,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        Text(desafio.descripcion)
 
                         Text(
-                            text = if (desafio.completado) {
-                                "✓ Completado (ejemplo)"
+                            text = if (completado) {
+
+                                "✓ Completado"
+
                             } else {
-                                "◷ Pendiente (ejemplo)"
+
+                                "◷ Pendiente"
                             },
-                            color = if (desafio.completado) {
+
+                            color = if (completado) {
+
                                 MaterialTheme.colorScheme.primary
+
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+
+                                MaterialTheme.colorScheme
+                                    .onSurfaceVariant
                             }
                         )
 
                         Button(
                             onClick = {
+
                                 desafioSeleccionado = desafio
+                                respuesta = ""
+                                resultado = null
+                                error = null
                             },
+
+                            enabled = !ocupado,
+
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Ver desafío")
+
+                            Text(
+                                if (completado) {
+
+                                    "Practicar nuevamente"
+
+                                } else {
+
+                                    "Realizar desafío"
+                                }
+                            )
                         }
                     }
                 }
             }
 
-        } else {
+            // ======================================
+            // DETALLE Y RESOLUCION DEL DESAFIO
+            // ======================================
 
-            // DETALLE DEL DESAFÍO
+        } else {
 
             val desafio = desafioSeleccionado!!
 
-            OutlinedButton(
-                onClick = {
-                    desafioSeleccionado = null
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("← Volver a Mis desafíos")
+            Text(
+                text = desafio.titulo,
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Text(desafio.descripcion)
+
+            if (desafio.id in completados) {
+
+                Text(
+                    text = "✓ Desafío completado",
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
-
-            Text(
-                text = "Detalle del desafío",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-
-            Text(
-                text = nombreAsignatura,
-                style = MaterialTheme.typography.bodyMedium
-            )
-
-            HorizontalDivider()
 
             Card(
                 modifier = Modifier.fillMaxWidth()
             ) {
+
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+
+                    verticalArrangement =
+                        Arrangement.spacedBy(12.dp)
                 ) {
 
                     Text(
-                        text = desafio.titulo,
-                        style = MaterialTheme.typography.titleLarge
+                        text = desafio.pregunta,
+
+                        style = MaterialTheme.typography
+                            .titleLarge
                     )
 
-                    Text(
-                        text = "Objetivo",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    desafio.alternativas.forEach { alternativa ->
 
-                    Text(desafio.descripcion)
+                        Row(
+                            verticalAlignment =
+                                Alignment.CenterVertically,
 
-                    Text(
-                        text = "Instrucciones",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                            modifier =
+                                Modifier.fillMaxWidth()
+                        ) {
 
-                    Text(desafio.instrucciones)
+                            RadioButton(
+                                selected =
+                                    respuesta == alternativa,
 
-                    Text(
-                        text = if (desafio.completado) {
-                            "Estado: Completado (ejemplo)"
-                        } else {
-                            "Estado: Pendiente (ejemplo)"
-                        },
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                                onClick = {
+
+                                    respuesta = alternativa
+                                    resultado = null
+                                    error = null
+                                },
+
+                                enabled = !ocupado
+                            )
+
+                            Text(
+                                text = alternativa,
+
+                                style = MaterialTheme.typography
+                                    .bodyLarge
+                            )
+                        }
+                    }
                 }
             }
 
-            if (desafio.completado) {
+            Button(
+                onClick = {
+
+                    error = null
+
+                    if (
+                        respuesta == desafio.respuestaCorrecta
+                    ) {
+
+                        guardando = true
+
+                        scope.launch {
+
+                            try {
+
+                                repository.registrarDesafio(
+                                    asignaturaId = asignaturaId,
+                                    desafioId = desafio.id
+                                )
+
+                                completados =
+                                    completados + desafio.id
+
+                                resultado =
+                                    "¡Muy bien! ${desafio.explicacion}" +
+                                            "\nDesafío completado y guardado."
+
+                            } catch (e: CancellationException) {
+
+                                throw e
+
+                            } catch (e: Exception) {
+
+                                error =
+                                    "No se pudo guardar el desafío."
+
+                            } finally {
+
+                                guardando = false
+                            }
+                        }
+
+                    } else {
+
+                        resultado =
+                            "Inténtalo nuevamente. " +
+                                    "Puedes elegir otra respuesta."
+                    }
+                },
+
+                enabled =
+                    respuesta.isNotEmpty() && !ocupado,
+
+                modifier = Modifier.fillMaxWidth()
+            ) {
 
                 Text(
-                    text = "¡Muy bien! Este desafío aparece " +
-                            "como completado en la demostración.",
-                    style = MaterialTheme.typography.bodyLarge
+                    if (guardando) {
+
+                        "Guardando progreso..."
+
+                    } else {
+
+                        "Comprobar respuesta"
+                    }
                 )
+            }
 
-            } else {
+            resultado?.let { mensaje ->
 
-                Button(
-                    onClick = {
-                        Toast.makeText(
-                            context,
-                            "Para una futura actualización",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
+                Card(
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Realizar desafío")
+
+                    Text(
+                        text = mensaje,
+                        modifier = Modifier.padding(16.dp)
+                    )
                 }
             }
 
-            Text(
-                text = "Esta pantalla es demostrativa. " +
-                        "El progreso no se guarda.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            OutlinedButton(
+                onClick = { volver() },
+                enabled = !guardando,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+
+                Text("Volver a los desafíos")
+            }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider()
+
+        Text(
+            text = "Tu progreso se guarda en este dispositivo.",
+            style = MaterialTheme.typography.bodySmall,
+
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(12.dp))
     }
 }
