@@ -106,11 +106,7 @@ fun AppNavigation() {
             HomeEstudianteScreen(
                 nombre = usuario?.nombre.primerNombre(),
                 onAsignatura = { id -> navController.navigate(Rutas.asignatura(id)) },
-                onCerrarSesion = { cerrarSesion() },
-                onVerAvance = {
-                    navController.navigate(Rutas.MI_AVANCE)
-                }
-
+                onCerrarSesion = { cerrarSesion() }
             )
         }
 
@@ -336,6 +332,9 @@ fun AppNavigation() {
 
                     onPruebaFinal = {
                         navController.navigate(Rutas.pruebaEstudiante(id))
+                    },
+                    onVerAvance = {
+                        navController.navigate(Rutas.miAvance(id))
                     }
                 )
 
@@ -504,17 +503,26 @@ fun AppNavigation() {
             }
         }
 
-        composable(Rutas.MI_AVANCE) {
+        composable(
+            route = "${Rutas.MI_AVANCE}/{${Rutas.ASIGNATURA_ARG}}",
+            arguments = listOf(navArgument(Rutas.ASIGNATURA_ARG) {
+                type = NavType.IntType
+            })
+        ) { entrada ->
 
             val usuarioActual = usuario
+            val id = entrada.arguments?.getInt(Rutas.ASIGNATURA_ARG)
+            val asignatura = asignaturasUi.firstOrNull { it.id == id }
 
             if (
                 usuarioActual != null &&
-                usuarioActual.rol == Roles.ESTUDIANTE
+                usuarioActual.rol == Roles.ESTUDIANTE &&
+                asignatura != null
             ) {
 
                 MiAvanceScreen(
                     estudianteId = usuarioActual.id,
+                    asignatura = asignatura,
 
                     onVolver = {
                         navController.popBackStack()

@@ -23,7 +23,8 @@ fun AsignaturaScreen(
     onComenzarActividad: () -> Unit,
     onVerDesafios: () -> Unit,
     onVerContenido: () -> Unit,
-    onPruebaFinal: () -> Unit
+    onPruebaFinal: () -> Unit,
+    onVerAvance: () -> Unit
 ) {
 
     Scaffold(
@@ -67,6 +68,15 @@ fun AsignaturaScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
+
+            Spacer(Modifier.height(16.dp))
+
+            ResumenAvanceAsignatura(
+                estudianteId = estudianteId,
+                asignatura = asignatura,
+                onVerAvance = onVerAvance,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
 
             Spacer(Modifier.height(24.dp))
 

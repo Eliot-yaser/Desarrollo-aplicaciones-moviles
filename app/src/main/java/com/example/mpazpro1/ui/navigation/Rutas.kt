@@ -34,6 +34,8 @@ object Rutas {
     const val MI_AVANCE = "mi_avance"
     const val DESAFIOS_ARG = "asignaturaId"
 
+    fun miAvance(id: Int) = "$MI_AVANCE/$id"
+
     fun contenido(id: Int) = "$CONTENIDO_OBJETIVO/$id"
     fun pruebaEstudiante(id: Int) = "$PRUEBA_ESTUDIANTE/$id"
 
