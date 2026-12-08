@@ -41,6 +41,7 @@ import com.example.mpazpro1.ui.utp.ReportesGeneralesScreen
 import com.example.mpazpro1.ui.utp.GestionDocentesScreen
 import com.example.mpazpro1.ui.recursos.RecursosScreen
 import com.example.mpazpro1.ui.recursos.RecursosViewModel
+import com.example.mpazpro1.ui.estudiante.UnidadAprendizajeScreen
 
 private fun String?.primerNombre(): String = this?.trim()?.substringBefore(" ").orEmpty()
 
@@ -318,23 +319,14 @@ fun AppNavigation() {
                         navController.popBackStack()
                     },
 
-                    onComenzarActividad = {
-                        navController.navigate(Rutas.actividad(id))
-                    },
-
-                    onVerDesafios = {
-                        navController.navigate(Rutas.desafios(id))
-                    },
-
-                    onVerContenido = {
-                        navController.navigate(Rutas.contenido(id))
-                    },
-
-                    onPruebaFinal = {
-                        navController.navigate(Rutas.pruebaEstudiante(id))
-                    },
                     onVerAvance = {
                         navController.navigate(Rutas.miAvance(id))
+                    },
+
+                    onSeleccionarUnidad = { numeroUnidad ->
+                        navController.navigate(
+                            Rutas.unidadAprendizaje(id, numeroUnidad)
+                        )
                     }
                 )
 
@@ -352,6 +344,59 @@ fun AppNavigation() {
             }
         }
 
+        // ==========================================
+// UNIDADES DE APRENDIZAJE
+// ==========================================
+
+        composable(
+            route = "${Rutas.UNIDAD_APRENDIZAJE}/{${Rutas.ASIGNATURA_ARG}}/{${Rutas.UNIDAD_NUMERO_ARG}}",
+            arguments = listOf(
+                navArgument(Rutas.ASIGNATURA_ARG) {
+                    type = NavType.IntType
+                },
+                navArgument(Rutas.UNIDAD_NUMERO_ARG) {
+                    type = NavType.IntType
+                }
+            )
+        ) { entrada ->
+
+            val usuarioActual = usuario
+
+            val asignaturaId =
+                entrada.arguments?.getInt(Rutas.ASIGNATURA_ARG) ?: 0
+
+            val unidadNumero =
+                entrada.arguments?.getInt(Rutas.UNIDAD_NUMERO_ARG) ?: 0
+
+            if (
+                usuarioActual != null &&
+                usuarioActual.rol == Roles.ESTUDIANTE &&
+                asignaturaId in 1..4 &&
+                unidadNumero in 1..3
+            ) {
+
+                UnidadAprendizajeScreen(
+                    asignaturaId = asignaturaId,
+                    unidadNumero = unidadNumero,
+                    estudianteId = usuarioActual.id,
+                    onVolver = {
+                        navController.popBackStack()
+                    }
+                )
+
+            } else {
+
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        navController.popBackStack()
+                    }
+                ) {
+                    androidx.compose.material3.Text(
+                        "Unidad no disponible. Volver"
+                    )
+                }
+            }
+        }
         composable(
             route = "${Rutas.ACTIVIDAD}/{${Rutas.ACTIVIDAD_ARG}}",
             arguments = listOf(

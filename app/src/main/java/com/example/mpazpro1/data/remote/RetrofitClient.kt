@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
+    // Conexion con Spring Boot desde el emulador Android
     private const val BASE_URL = "http://127.0.0.1:8080/"
 
     private val client = OkHttpClient.Builder()

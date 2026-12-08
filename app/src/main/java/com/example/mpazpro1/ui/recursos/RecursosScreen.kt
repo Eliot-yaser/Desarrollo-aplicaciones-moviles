@@ -17,12 +17,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.mpazpro1.data.local.EstadoRecurso
 import com.example.mpazpro1.data.remote.RecursoRemoto
 import com.example.mpazpro1.ui.componentes.asignaturasUi
+import com.example.mpazpro1.ui.estudiante.CatalogoUnidades
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,7 +57,7 @@ fun RecursosScreen(
     val mensaje by viewModel.mensaje.collectAsState()
 
     var seccion by rememberSaveable {
-        mutableStateOf("Publicados")
+        mutableStateOf("")
     }
 
     var creando by rememberSaveable {
@@ -72,8 +76,15 @@ fun RecursosScreen(
         mutableStateOf("")
     }
 
-    var asignaturaId by rememberSaveable {
-        mutableStateOf(1)
+    var asignaturaId by rememberSaveable { mutableStateOf(0) }
+    var unidadNumero by rememberSaveable { mutableStateOf(0) }
+
+    val unidades = remember(asignaturaId) {
+        CatalogoUnidades.porAsignatura(asignaturaId)
+    }
+    val scrollState = rememberScrollState()
+    LaunchedEffect(creando, seccion, recursoRevision?.id) {
+        scrollState.scrollTo(0)
     }
 
     var observacion by rememberSaveable {
@@ -170,6 +181,10 @@ fun RecursosScreen(
                 recursoRevision = null
             }
 
+            seccion.isNotEmpty() -> {
+                seccion = ""
+            }
+
             else -> onVolver()
         }
     }
@@ -177,6 +192,7 @@ fun RecursosScreen(
     BackHandler(
         enabled = creando ||
                 recursoRevision != null ||
+                seccion.isNotEmpty() ||
                 ocupado
     ) {
         volver()
@@ -196,7 +212,7 @@ fun RecursosScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(20.dp),
             verticalArrangement =
                 Arrangement.spacedBy(14.dp)
@@ -216,6 +232,8 @@ fun RecursosScreen(
 
                     recursoRevision != null ->
                         "Revisar recurso"
+
+                    seccion.isNotEmpty() -> seccion
 
                     else -> "Recursos educativos"
                 },
@@ -277,29 +295,28 @@ fun RecursosScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text(
-                    "Asignatura",
-                    style =
-                        MaterialTheme.typography.titleMedium
+                SelectorRecurso(
+                    etiqueta = "Asignatura",
+                    opciones = asignaturasUi.map { it.id to it.nombre },
+                    seleccionado = asignaturaId,
+                    habilitado = !ocupado,
+                    textoVacio = "Seleccionar asignatura",
+                    onSeleccionar = { id ->
+                        if (asignaturaId != id) {
+                            asignaturaId = id
+                            unidadNumero = 0
+                        }
+                    }
                 )
 
-                asignaturasUi.forEach { asignatura ->
-
-                    FilterChip(
-                        selected =
-                            asignaturaId == asignatura.id,
-
-                        onClick = {
-                            asignaturaId = asignatura.id
-                        },
-
-                        enabled = !ocupado,
-
-                        label = {
-                            Text(asignatura.nombre)
-                        }
-                    )
-                }
+                SelectorRecurso(
+                    etiqueta = "Unidad de aprendizaje",
+                    opciones = unidades.map { it.numero to "Unidad ${it.numero} · ${it.titulo}" },
+                    seleccionado = unidadNumero,
+                    habilitado = !ocupado && asignaturaId != 0 && unidades.isNotEmpty(),
+                    textoVacio = if (asignaturaId == 0) "Selecciona primero una asignatura" else "Seleccionar unidad",
+                    onSeleccionar = { unidadNumero = it }
+                )
 
                 HorizontalDivider()
 
@@ -410,6 +427,7 @@ fun RecursosScreen(
                                 titulo = titulo,
                                 descripcion = descripcion,
                                 asignaturaId = asignaturaId,
+                                unidad = "Unidad $unidadNumero",
                                 nombreArchivo =
                                     seleccionado.nombre,
                                 contenido =
@@ -423,12 +441,9 @@ fun RecursosScreen(
                                     archivo = null
                                     errorArchivo = null
 
-                                    seccion =
-                                        if (viewModel.esUtp) {
-                                            "Publicados"
-                                        } else {
-                                            "Mis recursos"
-                                        }
+                                    seccion = ""
+                                    asignaturaId = 0
+                                    unidadNumero = 0
                                 }
                             )
                         }
@@ -437,6 +452,8 @@ fun RecursosScreen(
                     enabled = !ocupado &&
                             titulo.isNotBlank() &&
                             descripcion.isNotBlank() &&
+                            asignaturaId != 0 &&
+                            unidades.any { it.numero == unidadNumero } &&
                             archivo != null,
 
                     modifier = Modifier.fillMaxWidth()
@@ -480,6 +497,8 @@ fun RecursosScreen(
                                 ?.nombre ?: "Sin asignatura"
                             )
                 )
+
+                Text("Unidad: ${recurso.unidad ?: "Sin unidad asignada"}")
 
                 Text(
                     "Enviado por: ${recurso.autorNombre}"
@@ -569,14 +588,14 @@ fun RecursosScreen(
                 // LISTADO DE RECURSOS
                 // ======================================
 
-            } else {
+            } else if (seccion.isEmpty()) {
 
                 Button(
                     onClick = {
-
                         titulo = ""
                         descripcion = ""
-                        asignaturaId = 1
+                        asignaturaId = 0
+                        unidadNumero = 0
                         archivo = null
                         errorArchivo = null
                         creando = true
@@ -587,63 +606,40 @@ fun RecursosScreen(
                     Text("Agregar recurso")
                 }
 
-                OutlinedButton(
-                    onClick = {
+                Text("¿Qué quieres hacer?", style = MaterialTheme.typography.titleMedium)
+
+                OpcionRecursos("Publicados", "Consultar materiales autorizados", publicados.size, !ocupado) {
+                    seccion = "Publicados"
+                    viewModel.cargarRecursos()
+                }
+                OpcionRecursos("Mis recursos", "Consultar tus materiales y su estado", misRecursos.size, !ocupado) {
+                    seccion = "Mis recursos"
+                    viewModel.cargarRecursos()
+                }
+                if (viewModel.esUtp) {
+                    OpcionRecursos("Revisar", "Materiales pendientes de aprobación", pendientes.size, !ocupado) {
+                        seccion = "Revisar"
                         viewModel.cargarRecursos()
-                    },
+                    }
+                }
+                OutlinedButton(
+                    onClick = { viewModel.cargarRecursos() },
                     enabled = !ocupado,
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Actualizar recursos")
-                }
+                ) { Text("Actualizar recursos") }
 
-                val secciones = if (viewModel.esUtp) {
-
-                    listOf(
-                        "Publicados",
-                        "Mis recursos",
-                        "Revisar"
-                    )
-
-                } else {
-
-                    listOf(
-                        "Publicados",
-                        "Mis recursos"
-                    )
-                }
-
-                secciones.forEach { opcion ->
-
-                    FilterChip(
-                        selected = seccion == opcion,
-
-                        onClick = {
-                            seccion = opcion
-                        },
-
-                        label = {
-
-                            Text(
-                                if (opcion == "Revisar") {
-
-                                    "Revisar (${pendientes.size})"
-
-                                } else {
-                                    opcion
-                                }
-                            )
-                        }
-                    )
-                }
+            } else {
+                OutlinedButton(
+                    onClick = { viewModel.cargarRecursos() },
+                    enabled = !ocupado,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Actualizar recursos") }
 
                 val recursos = when (seccion) {
-
                     "Mis recursos" -> misRecursos
-
                     "Revisar" -> pendientes
-
-                    else -> publicados
+                    "Publicados" -> publicados
+                    else -> emptyList()
                 }
 
                 if (recursos.isEmpty() && !ocupado) {
@@ -691,6 +687,8 @@ fun RecursosScreen(
                                     }
                                     ?.nombre ?: "Sin asignatura"
                             )
+
+                            Text("Unidad: ${recurso.unidad ?: "Sin unidad asignada"}")
 
                             Text(
                                 "Creado por: ${recurso.autorNombre}"
@@ -791,6 +789,81 @@ fun RecursosScreen(
                 pdfRevision = null
             }
         )
+    }
+}
+
+// Selector desplegable reutilizable, sin mostrar todas las opciones en el formulario.
+@Composable
+private fun SelectorRecurso(
+    etiqueta: String,
+    opciones: List<Pair<Int, String>>,
+    seleccionado: Int,
+    habilitado: Boolean,
+    textoVacio: String,
+    onSeleccionar: (Int) -> Unit
+) {
+    var abierto by remember { mutableStateOf(false) }
+    LaunchedEffect(habilitado, opciones) {
+        if (!habilitado) abierto = false
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(etiqueta, style = MaterialTheme.typography.titleMedium)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { abierto = true },
+                enabled = habilitado,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    opciones.firstOrNull { it.first == seleccionado }?.second ?: textoVacio,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = "Abrir $etiqueta")
+            }
+            DropdownMenu(
+                expanded = abierto && habilitado,
+                onDismissRequest = { abierto = false },
+                modifier = Modifier.widthIn(max = 320.dp)
+            ) {
+                opciones.forEach { (id, nombre) ->
+                    DropdownMenuItem(
+                        text = { Text(nombre) },
+                        onClick = {
+                            abierto = false
+                            onSeleccionar(id)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OpcionRecursos(
+    titulo: String,
+    descripcion: String,
+    cantidad: Int,
+    habilitado: Boolean,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        enabled = habilitado,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(titulo, style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary)
+                Text(descripcion, style = MaterialTheme.typography.bodySmall)
+            }
+            Text("$cantidad  ›", color = MaterialTheme.colorScheme.primary)
+        }
     }
 }
 

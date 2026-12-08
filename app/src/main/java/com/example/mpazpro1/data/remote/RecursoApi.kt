@@ -17,7 +17,8 @@ data class RecursoRemoto(
     val estado: String,
     val observacionUtp: String,
     val fechaCreacion: Long,
-    val nombreArchivo: String
+    val nombreArchivo: String,
+    val unidad: String? = null
 )
 
 // Solicitud de revision UTP
@@ -39,7 +40,8 @@ interface RecursoApi {
         @Part("titulo") titulo: RequestBody,
         @Part("descripcion") descripcion: RequestBody,
         @Part("asignaturaId") asignaturaId: RequestBody,
-        @Part archivo: MultipartBody.Part
+        @Part archivo: MultipartBody.Part,
+        @Part("unidad") unidad: RequestBody? = null
     ): Response<RecursoRemoto>
 
     // Consultar sus propios materiales
@@ -73,7 +75,8 @@ interface RecursoApi {
         @Part("titulo") titulo: RequestBody,
         @Part("descripcion") descripcion: RequestBody,
         @Part("asignaturaId") asignaturaId: RequestBody,
-        @Part archivo: MultipartBody.Part
+        @Part archivo: MultipartBody.Part,
+        @Part("unidad") unidad: RequestBody? = null
     ): Response<RecursoRemoto>
 
     // Aprobar o rechazar material
@@ -97,7 +100,8 @@ interface RecursoApi {
     // Consultar material por asignatura
     @GET("api/estudiante/recursos/{asignaturaId}")
     suspend fun publicados(
-        @Path("asignaturaId") asignaturaId: Int
+        @Path("asignaturaId") asignaturaId: Int,
+        @Query("unidad") unidad: String? = null
     ): Response<List<RecursoRemoto>>
 
     // Descargar archivo PDF

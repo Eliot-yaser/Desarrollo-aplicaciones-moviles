@@ -58,13 +58,14 @@ class RecursoRemotoRepository {
     // ==========================================
 
     suspend fun publicados(
-        asignaturaId: Int
+        asignaturaId: Int,
+        unidad: String? = null
     ): List<RecursoRemoto> {
 
         require(asignaturaId in 1..4)
 
         return obtenerRespuesta(
-            api.publicados(asignaturaId)
+            api.publicados(asignaturaId, unidad)
         )
     }
 
@@ -89,7 +90,8 @@ class RecursoRemotoRepository {
         descripcion: String,
         asignaturaId: Int,
         nombreArchivo: String,
-        contenido: ByteArray
+        contenido: ByteArray,
+        unidad: String? = null
     ): RecursoRemoto {
 
         require(rol == Roles.DOCENTE || rol == Roles.UTP)
@@ -126,7 +128,12 @@ class RecursoRemotoRepository {
             "El archivo no puede superar los 5 MB"
         }
 
+        require(unidad == null || unidad in listOf("Unidad 1", "Unidad 2", "Unidad 3")) {
+            "Selecciona una unidad válida"
+        }
+
         val texto = "text/plain".toMediaType()
+        val unidadBody = unidad?.toRequestBody(texto)
 
         val tituloBody =
             titulo.trim().toRequestBody(texto)
@@ -153,7 +160,8 @@ class RecursoRemotoRepository {
                 tituloBody,
                 descripcionBody,
                 asignaturaBody,
-                archivo
+                archivo,
+                unidadBody
             )
 
         } else {
@@ -162,7 +170,8 @@ class RecursoRemotoRepository {
                 tituloBody,
                 descripcionBody,
                 asignaturaBody,
-                archivo
+                archivo,
+                unidadBody
             )
         }
 

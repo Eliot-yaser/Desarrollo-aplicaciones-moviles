@@ -102,6 +102,7 @@ class RecursosViewModel(
         asignaturaId: Int,
         nombreArchivo: String,
         contenido: ByteArray,
+        unidad: String,
         onCreado: () -> Unit
     ) {
 
@@ -113,7 +114,8 @@ class RecursosViewModel(
                 descripcion = descripcion,
                 asignaturaId = asignaturaId,
                 nombreArchivo = nombreArchivo,
-                contenido = contenido
+                contenido = contenido,
+                unidad = unidad
             )
 
             actualizarRecurso(recurso)

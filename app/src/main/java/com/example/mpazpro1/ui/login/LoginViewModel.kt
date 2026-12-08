@@ -1,5 +1,7 @@
+
 package com.example.mpazpro1.ui.login
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mpazpro1.data.local.Usuario
@@ -31,9 +33,7 @@ class LoginViewModel(
 
     fun login(username: String, clave: String) {
 
-        if (operacion?.isActive == true) {
-            return
-        }
+        if (operacion?.isActive == true) return
 
         if (username.isBlank() || clave.isBlank()) {
             _error.value = "Escribe tu usuario y tu contraseña"
@@ -47,25 +47,52 @@ class LoginViewModel(
 
             try {
 
+                Log.d("LOGIN_DEBUG", "Iniciando autenticación")
+
                 val usuario = repository.login(username, clave)
 
                 if (usuario != null) {
+
+                    Log.d(
+                        "LOGIN_DEBUG",
+                        "Autenticación correcta: ${usuario.username}, rol: ${usuario.rol}"
+                    )
+
                     _usuarioLogueado.value = usuario
+
                 } else {
+
+                    Log.w("LOGIN_DEBUG", "Credenciales rechazadas")
+
                     _error.value =
                         "Usuario o contraseña incorrectos"
                 }
 
             } catch (e: CancellationException) {
+
                 throw e
 
             } catch (e: IOException) {
+
+                Log.e(
+                    "LOGIN_DEBUG",
+                    "ERROR DE CONEXION",
+                    e
+                )
+
                 _error.value =
-                    "No se pudo conectar con el servidor"
+                    "Error de conexión: ${e.javaClass.simpleName} - ${e.message}"
 
             } catch (e: Exception) {
+
+                Log.e(
+                    "LOGIN_DEBUG",
+                    "ERROR AL PROCESAR LOGIN",
+                    e
+                )
+
                 _error.value =
-                    "Error al iniciar sesión. Intenta nuevamente"
+                    "Error: ${e.javaClass.simpleName} - ${e.message}"
             }
         }
     }
@@ -90,8 +117,12 @@ class LoginViewModel(
                 throw e
 
             } catch (e: Exception) {
-                // El repositorio elimina el token local
-                // incluso si el servidor no responde.
+
+                Log.e(
+                    "LOGIN_DEBUG",
+                    "Error al cerrar sesión",
+                    e
+                )
             }
         }
     }

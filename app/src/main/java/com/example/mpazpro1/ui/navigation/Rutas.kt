@@ -22,11 +22,13 @@ object Rutas {
     const val REPORTES_GENERALES = "reportes_generales"
     const val GESTION_DOCENTES = "gestion_docentes"
 
-
     const val ASIGNATURA = "asignatura"
     const val ACTIVIDAD = "actividad"
     const val ACTIVIDAD_ARG = "asignaturaId"
     const val ASIGNATURA_ARG = "asignaturaId"
+
+    const val UNIDAD_APRENDIZAJE = "unidad_aprendizaje"
+    const val UNIDAD_NUMERO_ARG = "unidadNumero"
 
     const val DESAFIOS = "desafios"
     const val CONTENIDO_OBJETIVO = "contenido_objetivo"
@@ -35,12 +37,12 @@ object Rutas {
     const val DESAFIOS_ARG = "asignaturaId"
 
     fun miAvance(id: Int) = "$MI_AVANCE/$id"
-
     fun contenido(id: Int) = "$CONTENIDO_OBJETIVO/$id"
     fun pruebaEstudiante(id: Int) = "$PRUEBA_ESTUDIANTE/$id"
-
     fun desafios(id: Int) = "$DESAFIOS/$id"
-
     fun asignatura(id: Int) = "$ASIGNATURA/$id"
     fun actividad(id: Int) = "$ACTIVIDAD/$id"
+
+    fun unidadAprendizaje(asignaturaId: Int, unidadNumero: Int) =
+        "$UNIDAD_APRENDIZAJE/$asignaturaId/$unidadNumero"
 }

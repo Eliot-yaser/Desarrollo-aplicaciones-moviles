@@ -26,6 +26,8 @@ public class RecursoController {
     private final RecursoRepository recursoRepository;
     private final UsuarioRepository usuarioRepository;
 
+    private static final long MAX_ARCHIVO = 5 * 1024 * 1024;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -37,12 +39,13 @@ public class RecursoController {
         this.usuarioRepository = usuarioRepository;
     }
 
-    // DTO: informacion sin contrasenas ni contenido binario
+    // DTO: informacion sin contrasenas ni contenido binario.
     public record RecursoDto(
             Long id,
             String titulo,
             String descripcion,
             Integer asignaturaId,
+            String unidad,
             Long autorId,
             String autorNombre,
             String estado,
@@ -52,11 +55,13 @@ public class RecursoController {
     ) {}
 
     private RecursoDto convertir(Recurso r) {
+
         return new RecursoDto(
                 r.getId(),
                 r.getTitulo(),
                 r.getDescripcion(),
                 r.getAsignaturaId(),
+                r.getUnidad(),
                 r.getAutor().getId(),
                 r.getAutor().getNombre(),
                 r.getEstado(),
@@ -67,14 +72,41 @@ public class RecursoController {
     }
 
     private Usuario obtenerUsuario(Principal principal) {
+
+        if (principal == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Usuario no autenticado"
+            );
+        }
+
         return usuarioRepository
                 .findByUsername(principal.getName())
                 .orElseThrow(() ->
                         new ResponseStatusException(
-                                HttpStatus.UNAUTHORIZED));
+                                HttpStatus.UNAUTHORIZED,
+                                "Usuario no encontrado"
+                        )
+                );
     }
 
-    // DOCENTE: cargar material para revision
+    private void validarAsignatura(Integer asignaturaId) {
+
+        if (asignaturaId == null
+                || asignaturaId < 1
+                || asignaturaId > 4) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Asignatura invalida"
+            );
+        }
+    }
+
+    // =====================================================
+    // DOCENTE: CARGAR MATERIAL PARA REVISION UTP
+    // =====================================================
+
     @PostMapping("/docente/recursos")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
@@ -82,15 +114,26 @@ public class RecursoController {
             @RequestParam("titulo") String titulo,
             @RequestParam("descripcion") String descripcion,
             @RequestParam("asignaturaId") Integer asignaturaId,
+            @RequestParam(value = "unidad", required = false)
+            String unidad,
             @RequestParam("archivo") MultipartFile archivo,
             Principal principal) throws IOException {
 
         return guardarRecurso(
-                titulo, descripcion, asignaturaId,
-                archivo, principal, "PENDIENTE");
+                titulo,
+                descripcion,
+                asignaturaId,
+                unidad,
+                archivo,
+                principal,
+                "PENDIENTE"
+        );
     }
 
-    // UTP: publicar material directamente
+    // =====================================================
+    // UTP: CARGAR MATERIAL PUBLICADO DIRECTAMENTE
+    // =====================================================
+
     @PostMapping("/utp/recursos")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
@@ -98,58 +141,88 @@ public class RecursoController {
             @RequestParam("titulo") String titulo,
             @RequestParam("descripcion") String descripcion,
             @RequestParam("asignaturaId") Integer asignaturaId,
+            @RequestParam(value = "unidad", required = false)
+            String unidad,
             @RequestParam("archivo") MultipartFile archivo,
             Principal principal) throws IOException {
 
         return guardarRecurso(
-                titulo, descripcion, asignaturaId,
-                archivo, principal, "APROBADO");
+                titulo,
+                descripcion,
+                asignaturaId,
+                unidad,
+                archivo,
+                principal,
+                "APROBADO"
+        );
     }
+
+    // =====================================================
+    // VALIDAR Y GUARDAR RECURSO
+    // =====================================================
 
     private RecursoDto guardarRecurso(
             String titulo,
             String descripcion,
             Integer asignaturaId,
+            String unidad,
             MultipartFile archivo,
             Principal principal,
             String estado) throws IOException {
 
-        if (titulo.isBlank() || titulo.length() > 200
+        if (titulo == null
+                || titulo.isBlank()
+                || titulo.trim().length() > 200
+                || descripcion == null
                 || descripcion.isBlank()
-                || descripcion.length() > 5000) {
+                || descripcion.trim().length() > 5000) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Titulo o descripcion invalidos");
+                    "Titulo o descripcion invalidos"
+            );
         }
 
-        if (asignaturaId < 1 || asignaturaId > 4) {
+        validarAsignatura(asignaturaId);
+
+        String unidadNormalizada =
+                unidad == null || unidad.isBlank()
+                        ? null
+                        : unidad.trim();
+
+        if (unidadNormalizada != null
+                && unidadNormalizada.length() > 100) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Asignatura invalida");
+                    "Nombre de unidad demasiado largo"
+            );
         }
 
-        if (archivo.isEmpty()
-                || archivo.getSize() > 5 * 1024 * 1024) {
+        if (archivo == null
+                || archivo.isEmpty()
+                || archivo.getSize() > MAX_ARCHIVO) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Archivo vacio o superior a 5 MB");
+                    "Archivo vacio o superior a 5 MB"
+            );
         }
 
         byte[] contenido = archivo.getBytes();
 
-        // Comprobar la cabecera PDF
+        // Verificar que realmente sea un PDF.
         if (contenido.length < 5
-                || contenido[0] != '%'
-                || contenido[1] != 'P'
-                || contenido[2] != 'D'
-                || contenido[3] != 'F'
-                || contenido[4] != '-') {
+                || contenido[0] != 0x25
+                || contenido[1] != 0x50
+                || contenido[2] != 0x44
+                || contenido[3] != 0x46
+                || contenido[4] != 0x2D) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Solo se permiten archivos PDF");
+                    "Solo se permiten archivos PDF"
+            );
         }
 
         String nombreArchivo = archivo.getOriginalFilename();
@@ -158,10 +231,23 @@ public class RecursoController {
             nombreArchivo = "material.pdf";
         }
 
-        nombreArchivo = nombreArchivo
-                .replaceAll("[^a-zA-Z0-9._-]", "_");
+        // Evitar rutas de archivos externas.
+        nombreArchivo = nombreArchivo.replace('\\', '/');
 
-        if (nombreArchivo.length() > 255) {
+        int ultimaBarra = nombreArchivo.lastIndexOf('/');
+
+        if (ultimaBarra >= 0) {
+            nombreArchivo = nombreArchivo.substring(ultimaBarra + 1);
+        }
+
+        nombreArchivo = nombreArchivo.replaceAll(
+                "[^a-zA-Z0-9._-]",
+                "_"
+        );
+
+        if (nombreArchivo.isBlank()
+                || nombreArchivo.length() > 255) {
+
             nombreArchivo = "material.pdf";
         }
 
@@ -169,6 +255,7 @@ public class RecursoController {
                 titulo.trim(),
                 descripcion.trim(),
                 asignaturaId,
+                unidadNormalizada,
                 obtenerUsuario(principal),
                 estado,
                 nombreArchivo,
@@ -179,7 +266,10 @@ public class RecursoController {
         return convertir(recursoRepository.save(recurso));
     }
 
-    // DOCENTE Y UTP: consultar sus propios materiales
+    // =====================================================
+    // DOCENTE Y UTP: CONSULTAR SUS PROPIOS MATERIALES
+    // =====================================================
+
     @GetMapping({
             "/docente/recursos",
             "/utp/recursos"
@@ -196,7 +286,10 @@ public class RecursoController {
                 .toList();
     }
 
-    // DOCENTE Y UTP: consultar materiales publicados
+    // =====================================================
+    // DOCENTE Y UTP: CONSULTAR MATERIALES PUBLICADOS
+    // =====================================================
+
     @GetMapping({
             "/docente/recursos/publicados",
             "/utp/recursos/publicados"
@@ -211,7 +304,10 @@ public class RecursoController {
                 .toList();
     }
 
-    // UTP: consultar materiales pendientes
+    // =====================================================
+    // UTP: CONSULTAR MATERIALES PENDIENTES
+    // =====================================================
+
     @GetMapping("/utp/recursos/pendientes")
     @Transactional(readOnly = true)
     public List<RecursoDto> pendientes() {
@@ -223,17 +319,27 @@ public class RecursoController {
                 .toList();
     }
 
+    // =====================================================
+    // UTP: APROBAR O RECHAZAR MATERIAL
+    // =====================================================
+
     public record RevisionDto(
             boolean aprobar,
             String observacion
     ) {}
 
-    // UTP: aprobar o rechazar material
     @PutMapping("/utp/recursos/{id}/revision")
     @Transactional
     public RecursoDto revisar(
             @PathVariable Long id,
             @RequestBody RevisionDto revision) {
+
+        if (revision == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Revision no informada"
+            );
+        }
 
         Recurso recurso = entityManager.find(
                 Recurso.class,
@@ -244,33 +350,50 @@ public class RecursoController {
         if (recurso == null) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
-                    "Recurso no encontrado");
+                    "Recurso no encontrado"
+            );
         }
 
         if (!"PENDIENTE".equals(recurso.getEstado())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "El recurso ya fue revisado");
+                    "El recurso ya fue revisado"
+            );
         }
 
         String observacion = revision.observacion() == null
-                ? "" : revision.observacion().trim();
+                ? ""
+                : revision.observacion().trim();
+
+        if (observacion.length() > 5000) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Observacion demasiado larga"
+            );
+        }
 
         if (!revision.aprobar() && observacion.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Indica el motivo del rechazo");
+                    "Indica el motivo del rechazo"
+            );
         }
 
         recurso.setEstado(
-                revision.aprobar() ? "APROBADO" : "RECHAZADO");
+                revision.aprobar()
+                        ? "APROBADO"
+                        : "RECHAZADO"
+        );
 
         recurso.setObservacionUtp(observacion);
 
         return convertir(recursoRepository.save(recurso));
     }
 
-    // UTP: visualizar PDF antes de aprobarlo
+    // =====================================================
+    // UTP: VISUALIZAR PDF ANTES DE APROBAR
+    // =====================================================
+
     @GetMapping("/utp/recursos/{id}/archivo")
     @Transactional(readOnly = true)
     public ResponseEntity<byte[]> visualizarUtp(
@@ -280,7 +403,9 @@ public class RecursoController {
                 .orElseThrow(() ->
                         new ResponseStatusException(
                                 HttpStatus.NOT_FOUND,
-                                "Recurso no encontrado"));
+                                "Recurso no encontrado"
+                        )
+                );
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
@@ -289,25 +414,41 @@ public class RecursoController {
                         ContentDisposition.inline()
                                 .filename(recurso.getNombreArchivo())
                                 .build()
-                                .toString())
+                                .toString()
+                )
                 .body(recurso.getArchivo());
     }
 
-    // ESTUDIANTE: consultar material aprobado
+    // =====================================================
+    // ESTUDIANTE: CONSULTAR MATERIAL POR ASIGNATURA Y UNIDAD
+    // =====================================================
+
     @GetMapping("/estudiante/recursos/{asignaturaId}")
     @Transactional(readOnly = true)
     public List<RecursoDto> publicados(
-            @PathVariable Integer asignaturaId) {
+            @PathVariable Integer asignaturaId,
+            @RequestParam(value = "unidad", required = false)
+            String unidad) {
+
+        validarAsignatura(asignaturaId);
 
         return recursoRepository
                 .findByAsignaturaIdAndEstadoOrderByFechaCreacionDesc(
-                        asignaturaId, "APROBADO")
+                        asignaturaId,
+                        "APROBADO"
+                )
                 .stream()
+                .filter(r -> unidad == null
+                        || unidad.isBlank()
+                        || unidad.trim().equals(r.getUnidad()))
                 .map(this::convertir)
                 .toList();
     }
 
-    // ESTUDIANTE: descargar archivo aprobado
+    // =====================================================
+    // ESTUDIANTE: DESCARGAR MATERIAL APROBADO
+    // =====================================================
+
     @GetMapping("/estudiante/recursos/{id}/descargar")
     @Transactional(readOnly = true)
     public ResponseEntity<byte[]> descargar(
@@ -316,11 +457,16 @@ public class RecursoController {
         Recurso recurso = recursoRepository.findById(id)
                 .orElseThrow(() ->
                         new ResponseStatusException(
-                                HttpStatus.NOT_FOUND));
+                                HttpStatus.NOT_FOUND,
+                                "Recurso no encontrado"
+                        )
+                );
 
         if (!"APROBADO".equals(recurso.getEstado())) {
             throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN);
+                    HttpStatus.FORBIDDEN,
+                    "Este material todavia no esta publicado"
+            );
         }
 
         return ResponseEntity.ok()
@@ -330,7 +476,8 @@ public class RecursoController {
                         ContentDisposition.attachment()
                                 .filename(recurso.getNombreArchivo())
                                 .build()
-                                .toString())
+                                .toString()
+                )
                 .body(recurso.getArchivo());
     }
 }

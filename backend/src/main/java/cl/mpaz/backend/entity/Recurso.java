@@ -19,6 +19,9 @@ public class Recurso {
     @Column(nullable = false)
     private Integer asignaturaId;
 
+    @Column(length = 100)
+    private String unidad;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "autor_id", nullable = false)
     private Usuario autor;
@@ -30,7 +33,7 @@ public class Recurso {
     private String observacionUtp = "";
 
     @Column(nullable = false)
-    private Long fechaCreacion = System.currentTimeMillis();
+    private Long fechaCreacion;
 
     @Column(nullable = false, length = 255)
     private String nombreArchivo;
@@ -45,19 +48,58 @@ public class Recurso {
     public Recurso() {
     }
 
-    public Recurso(String titulo, String descripcion,
-                   Integer asignaturaId, Usuario autor,
-                   String estado, String nombreArchivo,
-                   String tipoArchivo, byte[] archivo) {
+    // Constructor compatible con registros anteriores.
+    public Recurso(
+            String titulo,
+            String descripcion,
+            Integer asignaturaId,
+            Usuario autor,
+            String estado,
+            String nombreArchivo,
+            String tipoArchivo,
+            byte[] archivo) {
+
+        this(
+                titulo,
+                descripcion,
+                asignaturaId,
+                null,
+                autor,
+                estado,
+                nombreArchivo,
+                tipoArchivo,
+                archivo
+        );
+    }
+
+    // Constructor con unidad de aprendizaje.
+    public Recurso(
+            String titulo,
+            String descripcion,
+            Integer asignaturaId,
+            String unidad,
+            Usuario autor,
+            String estado,
+            String nombreArchivo,
+            String tipoArchivo,
+            byte[] archivo) {
 
         this.titulo = titulo;
         this.descripcion = descripcion;
         this.asignaturaId = asignaturaId;
+        this.unidad = unidad;
         this.autor = autor;
         this.estado = estado;
         this.nombreArchivo = nombreArchivo;
         this.tipoArchivo = tipoArchivo;
         this.archivo = archivo;
+    }
+
+    @PrePersist
+    protected void antesDeGuardar() {
+        if (fechaCreacion == null) {
+            fechaCreacion = System.currentTimeMillis();
+        }
     }
 
     public Long getId() {
@@ -74,6 +116,10 @@ public class Recurso {
 
     public Integer getAsignaturaId() {
         return asignaturaId;
+    }
+
+    public String getUnidad() {
+        return unidad;
     }
 
     public Usuario getAutor() {
