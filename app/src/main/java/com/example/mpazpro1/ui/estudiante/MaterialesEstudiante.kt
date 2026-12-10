@@ -296,11 +296,6 @@ private fun MaterialesEstudianteContenido(
 
         HorizontalDivider()
 
-        Text(
-            text = "Material educativo disponible",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
 
         Text(
             text = "Material autorizado por UTP para esta asignatura.",
